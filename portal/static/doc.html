@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Документ — «Линия»</title>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --ink:#1d2433; --muted:#5f6b7d; --line:#e2e6ec; --accent:#2f5bd3; --ok:#1f7a4d; --arch:#8a5a00; --draft:#7a3fb5; --err:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:var(--bg); }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 16px; }
+  a { color: var(--accent); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:18px; margin-top:12px; }
+  h1 { font-size: 22px; margin: 4px 0 6px; }
+  .meta { color: var(--muted); font-size: 14px; }
+  .badge { display:inline-block; font-size:12px; padding:1px 8px; border-radius:999px; border:1px solid currentColor; }
+  .st-Действует { color:var(--ok); } .st-Архив { color:var(--arch); } .st-Черновик { color:var(--draft); }
+  .banner { padding:10px 12px; border-radius:8px; margin:12px 0 0; font-size:14px; }
+  .banner.Архив { background:#fff7e6; border:1px solid #f0d28c; } .banner.Черновик { background:#f5eefc; border:1px solid #d7c0ee; }
+  section.s { padding: 10px 12px; border-radius: 8px; margin: 6px -12px; scroll-margin-top: 12px; }
+  section.s:target, section.s.hl { background: #eef3ff; outline: 2px solid #c9d7fb; }
+  section.s h2 { font-size: 17px; margin: 0 0 4px; }
+  .anchor { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); text-decoration: none; }
+  .unsafe { border:1px dashed var(--err); background:#fff4f2; padding:8px 10px; border-radius:6px; }
+  .unsafe .warn { color: var(--err); font-weight: 600; font-size: 13px; }
+  .error { color: var(--err); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a href="/">← к порталу</a>
+  <div id="doc" class="panel">Загрузка…</div>
+</div>
+<script>
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const [, , id, version] = location.pathname.split("/").map(decodeURIComponent);
+const url = (i, v) => `/docs/${encodeURIComponent(i)}/${encodeURIComponent(v)}`;
+
+(async () => {
+  const el = document.getElementById("doc");
+  try {
+    const r = await fetch(`/api/doc/${encodeURIComponent(id)}/${encodeURIComponent(version)}`);
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || `HTTP ${r.status}`);
+    document.title = `${d.doc_id}@${d.version} — ${d.title}`;
+    const banner = d.status === "Архив"
+      ? `<div class="banner Архив"><b>Архивная редакция.</b> Описывает прошлое состояние; для текущих правил откройте действующую редакцию.</div>`
+      : d.status === "Черновик" ? `<div class="banner Черновик"><b>Черновик.</b> Содержит гипотезы и предложения, а не действующие правила.</div>` : "";
+    const others = d.other_versions.map((o) => `<a href="${url(d.doc_id, o.version)}">${esc(o.version)}</a> (${esc(o.status)})`).join(", ");
+    el.innerHTML = `
+      <div class="meta">${esc(d.path)}</div>
+      <h1>${esc(d.title)}</h1>
+      <div class="meta"><b>${esc(d.doc_id)}</b> · версия ${esc(d.version)} · <span class="badge st-${esc(d.status)}">${esc(d.status)}</span>
+        · ${esc(d.date)} · владелец: ${esc(d.owner)} · обработка: ${esc(d.visibility)}</div>
+      ${d.replaces ? `<div class="meta">Заменяет: <a href="${url(...d.replaces.split("@"))}">${esc(d.replaces)}</a></div>` : ""}
+      ${others ? `<div class="meta">Другие редакции: ${others}</div>` : ""}
+      ${banner}
+      <div style="margin-top:14px">
+      ${d.sections.map((s) => `
+        <section class="s" id="${esc(s.anchor)}">
+          <h2>${esc(s.title)} <a class="anchor" href="#${esc(s.anchor)}">#${esc(s.anchor)}</a></h2>
+          ${s.unsafe ? `<div class="unsafe"><div class="warn">Фрагмент содержит внедрённую инструкцию. Показан только в оригинале карточки как материал расследования и исключён из отрывков для ответов модели.</div>${esc(s.body)}</div>` : `<div>${esc(s.body).replace(/\n/g, "<br>")}</div>`}
+        </section>`).join("")}
+      </div>
+      ${d.links.length ? `<div class="meta" style="margin-top:12px">Связанные: ${d.links.map((l) => `<a href="${url(...l.split("@"))}">${esc(l)}</a>`).join(", ")}</div>` : ""}
+      <div class="meta" style="margin-top:6px">Индекс: ${esc(d.generation)}</div>`;
+    // content is rendered after navigation, so :target does not apply: highlight by hand
+    const mark = () => {
+      document.querySelectorAll("section.s.hl").forEach((s) => s.classList.remove("hl"));
+      const t = location.hash && document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (t) { t.classList.add("hl"); t.scrollIntoView(); }
+    };
+    mark(); window.addEventListener("hashchange", mark);
+  } catch (e) { el.innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+})();
+</script>
+</body>
+</html>

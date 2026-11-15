@@ -1,0 +1,51 @@
+# CPU model (Ollama). Service port 8080 -> container 11434.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-local
+  labels: {app: llm-local, part-of: lab3}
+spec:
+  replicas: 1
+  strategy: {type: Recreate}          # never two copies of the model at once
+  selector: {matchLabels: {app: llm-local}}
+  template:
+    metadata:
+      labels: {app: llm-local, part-of: lab3}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: ollama
+          image: __REGISTRY__/line-llm:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 11434}]
+          env:
+            - {name: OLLAMA_NUM_PARALLEL, value: "1"}
+            - {name: OLLAMA_MAX_QUEUE, value: "2"}
+            - {name: OLLAMA_CONTEXT_LENGTH, value: "2048"}
+            - {name: OLLAMA_KEEP_ALIVE, value: "-1"}
+          resources:                  # CPU only: no nvidia.com/gpu
+            requests: {cpu: 750m, memory: 1536Mi}
+            limits: {cpu: "2", memory: 2304Mi}
+          startupProbe:
+            httpGet: {path: /api/version, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+          readinessProbe:             # ready = the model is registered in the local store
+            exec:
+              command: ["sh", "-c", "ollama list | grep -q line-local"]
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/version, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 5
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: llm-local
+  labels: {app: llm-local, part-of: lab3}
+spec:
+  type: ClusterIP
+  selector: {app: llm-local}
+  ports: [{name: http, port: 8080, targetPort: http}]

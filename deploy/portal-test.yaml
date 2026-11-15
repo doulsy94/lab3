@@ -1,0 +1,73 @@
+# Second portal instance for synthetic failure tests: its "cloud" is cloud-mock
+# with a fictitious key. The main portal keeps using llm7.io.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-test-config
+  labels: {app: portal-test, part-of: lab3}
+data:
+  CLOUD_BASE_URL: "http://cloud-mock:8000/v1"
+  CLOUD_MODEL: "mock"
+  LLM7_API_KEY: "fake-key-for-simulator"
+  CLOUD_TIMEOUT: "8"
+  LOCAL_BASE_URL: "http://llm-local:8080"
+  LOCAL_MODEL: "line-local"
+  LOCAL_API: "ollama"
+  LOCAL_TIMEOUT: "75"
+  MCP_URL: "http://kb-mcp:8000/mcp"
+  MCP_TIMEOUT: "3"
+  TOTAL_TIMEOUT: "88"
+  PAUSE_ERROR: "20"
+  ENVIRONMENT: "failure-test"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal-test
+  labels: {app: portal-test, part-of: lab3}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: portal-test}}
+  template:
+    metadata:
+      labels: {app: portal-test, role: portal, part-of: lab3}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: portal
+          image: __REGISTRY__/line-portal:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: portal-test-config}
+          env:
+            - name: MCP_TOKEN
+              valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal-test
+  labels: {app: portal-test, part-of: lab3}
+spec:
+  type: ClusterIP
+  selector: {app: portal-test}
+  ports: [{name: http, port: 8000, targetPort: http}]

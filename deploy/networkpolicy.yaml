@@ -1,0 +1,22 @@
+# Only portal pods (label role=portal: portal, portal-test, mcp-check) may call the MCP server and the CPU model (effective if the CNI enforces policies).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kb-mcp-from-portal
+spec:
+  podSelector: {matchLabels: {app: kb-mcp}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {role: portal}}}]
+      ports: [{port: 8000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: llm-local-from-portal
+spec:
+  podSelector: {matchLabels: {app: llm-local}}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {role: portal}}}]
+      ports: [{port: 11434}]

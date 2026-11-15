@@ -1,0 +1,15 @@
+# Public address via Gateway API: portal.itmo-student-XX.mlops.goctf.online
+# Fill __GATEWAY_NAME__ / __GATEWAY_NS__ from:  kubectl get gateway -A
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: portal
+  labels: {app: portal, part-of: lab3}
+spec:
+  parentRefs:
+    - name: __GATEWAY_NAME__
+      namespace: __GATEWAY_NS__
+  hostnames: ["portal.itmo-student-__XX__.mlops.goctf.online"]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{name: portal, port: 8000}]

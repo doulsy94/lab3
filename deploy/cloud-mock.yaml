@@ -1,0 +1,42 @@
+# Cloud simulator for failure tests. Not exposed outside the cluster. No real token.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cloud-mock
+  labels: {app: cloud-mock, part-of: lab3}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: cloud-mock}}
+  template:
+    metadata:
+      labels: {app: cloud-mock, part-of: lab3}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: cloud-mock
+          image: __REGISTRY__/line-cloud-mock:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 64Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 5
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: cloud-mock
+  labels: {app: cloud-mock, part-of: lab3}
+spec:
+  type: ClusterIP
+  selector: {app: cloud-mock}
+  ports: [{name: http, port: 8000, targetPort: http}]

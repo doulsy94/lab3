@@ -1,0 +1,50 @@
+# Knowledge base MCP server (Streamable HTTP on :8000/mcp). Index is inside the image.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: kb-mcp
+  labels: {app: kb-mcp, part-of: lab3}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: kb-mcp}}
+  template:
+    metadata:
+      labels: {app: kb-mcp, part-of: lab3}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: kb-mcp
+          image: __REGISTRY__/line-kb-mcp:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          env:
+            - name: MCP_TOKEN
+              valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe:             # the index opens and answers a query
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: kb-mcp
+  labels: {app: kb-mcp, part-of: lab3}
+spec:
+  type: ClusterIP
+  selector: {app: kb-mcp}
+  ports: [{name: http, port: 8000, targetPort: http}]

@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: portal-config
+  labels: {app: portal, part-of: lab3}
+data:
+  CLOUD_BASE_URL: "https://api.llm7.io/v1"
+  CLOUD_MODEL: "default"
+  CLOUD_TIMEOUT: "8"
+  LOCAL_BASE_URL: "http://llm-local:8080"
+  LOCAL_MODEL: "line-local"
+  LOCAL_API: "ollama"
+  LOCAL_TIMEOUT: "75"
+  MCP_URL: "http://kb-mcp:8000/mcp"
+  MCP_TIMEOUT: "3"
+  TOTAL_TIMEOUT: "88"
+  ENVIRONMENT: "cluster"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: portal
+  labels: {app: portal, part-of: lab3}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: portal}}
+  template:
+    metadata:
+      labels: {app: portal, role: portal, part-of: lab3}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: portal
+          image: __REGISTRY__/line-portal:__TAG__
+          imagePullPolicy: IfNotPresent
+          ports: [{name: http, containerPort: 8000}]
+          envFrom:
+            - configMapRef: {name: portal-config}
+          env:
+            - name: LLM7_API_KEY        # the token stays in the backend only
+              valueFrom: {secretKeyRef: {name: llm7, key: LLM7_API_KEY, optional: true}}
+            - name: MCP_TOKEN
+              valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi}
+            limits: {cpu: 300m, memory: 256Mi}
+          readinessProbe:               # app started + config loaded; no llm7.io dependency
+            httpGet: {path: /readyz, port: http}
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: portal
+  labels: {app: portal, part-of: lab3}
+spec:
+  type: ClusterIP
+  selector: {app: portal}
+  ports: [{name: http, port: 8000, targetPort: http}]

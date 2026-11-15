@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Портал знаний «Линия»</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #fff; --ink: #1d2433; --muted: #5f6b7d; --line: #e2e6ec;
+    --accent: #2f5bd3; --cloud: #2f5bd3; --local: #b26a00; --search: #5f6b7d;
+    --ok: #1f7a4d; --arch: #8a5a00; --draft: #7a3fb5; --err: #b42318;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 18px; }
+  .pill { font-size: 12px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .layout { display: grid; grid-template-columns: 300px 1fr; gap: 16px; padding: 16px 20px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 860px) { .layout { grid-template-columns: 1fr; padding: 12px 16px; } }
+  aside, .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  aside h2, .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 10px; }
+  details { margin: 4px 0; } summary { cursor: pointer; padding: 2px 0; }
+  .sub { margin-left: 14px; } .sub summary { color: var(--muted); }
+  .doc-link { display: block; margin: 3px 0 3px 26px; color: var(--ink); text-decoration: none; font-size: 14px; }
+  .doc-link:hover { color: var(--accent); }
+  .filter-btn { font-size: 12px; margin-left: 6px; border: 0; background: none; color: var(--accent); cursor: pointer; }
+  main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .query { display: flex; gap: 8px; flex-wrap: wrap; }
+  .query input[type=text] { flex: 1 1 320px; padding: 10px 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; }
+  button.primary, button.secondary { padding: 10px 16px; border-radius: 8px; font-size: 15px; cursor: pointer; border: 1px solid var(--accent); }
+  button.primary { background: var(--accent); color: #fff; } button.secondary { background: #fff; color: var(--accent); }
+  button:disabled { opacity: .55; cursor: wait; }
+  .filters { display: flex; gap: 14px; flex-wrap: wrap; align-items: center; margin-top: 10px; color: var(--muted); font-size: 14px; }
+  .filters select { padding: 6px; border-radius: 6px; border: 1px solid var(--line); max-width: 100%; }
+  .badge { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+  .st-Действует { color: var(--ok); } .st-Архив { color: var(--arch); } .st-Черновик { color: var(--draft); }
+  .route { font-weight: 600; font-size: 13px; padding: 3px 10px; border-radius: 6px; color: #fff; }
+  .route-cloud { background: var(--cloud); } .route-local { background: var(--local); } .route-search_only { background: var(--search); }
+  .answer-text { white-space: pre-wrap; font-size: 16px; margin: 12px 0; }
+  .answer-text a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .note { background: #fff7e6; border-left: 3px solid var(--arch); padding: 6px 10px; margin: 6px 0; font-size: 14px; }
+  .meta { color: var(--muted); font-size: 13px; }
+  .card { border-top: 1px solid var(--line); padding: 12px 0; } .card:first-of-type { border-top: 0; }
+  .card h3 { margin: 0 0 4px; font-size: 16px; } .card h3 a { color: var(--ink); text-decoration: none; } .card h3 a:hover { color: var(--accent); }
+  .excerpt { margin: 6px 0 0; color: #333c4d; font-size: 14px; }
+  ol.sources { padding-left: 22px; margin: 8px 0 0; } ol.sources li { margin: 4px 0; }
+  .trace { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .error { color: var(--err); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Портал знаний «Линия»</h1>
+  <span id="cloudState" class="pill">состояние облака: …</span>
+</header>
+<div class="layout">
+  <aside>
+    <h2>Разделы</h2>
+    <div id="tree" class="meta">Загрузка…</div>
+  </aside>
+  <main>
+    <section class="panel">
+      <form id="form" class="query" onsubmit="return false">
+        <input id="q" type="text" maxlength="500" placeholder="Например: Почему комитет оставил прежний размер пилота?" autocomplete="off">
+        <button id="btnSearch" class="secondary" type="button">Найти</button>
+        <button id="btnAsk" class="primary" type="submit">Спросить</button>
+      </form>
+      <div class="filters">
+        <label>Раздел: <select id="path"><option value="">все разделы</option></select></label>
+        <label><input type="checkbox" id="arch"> архив</label>
+        <label><input type="checkbox" id="drafts"> черновики</label>
+        <label title="Ответ строится только локальной моделью"><input type="checkbox" id="private"> приватный режим</label>
+      </div>
+    </section>
+    <section id="answerPanel" class="panel hidden">
+      <h2>Ответ</h2>
+      <div id="answer"></div>
+    </section>
+    <section id="resultsPanel" class="panel hidden">
+      <h2 id="resultsTitle">Найденные документы</h2>
+      <div id="results"></div>
+    </section>
+  </main>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const docUrl = (id, v, a) => `/docs/${encodeURIComponent(id)}/${encodeURIComponent(v)}${a ? "#" + encodeURIComponent(a) : ""}`;
+const badge = (st) => `<span class="badge st-${esc(st)}">${esc(st)}</span>`;
+
+async function api(url, opts) {
+  const r = await fetch(url, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || (body.detail && JSON.stringify(body.detail)) || `HTTP ${r.status}`);
+  return body;
+}
+
+async function loadTree() {
+  try {
+    const t = await api("/api/sections");
+    const sel = $("path");
+    $("tree").innerHTML = t.sections.map((s) => `
+      <details open><summary><b>${esc(s.title)}</b><button class="filter-btn" data-path="${esc(s.title)}">фильтр</button></summary>
+      ${s.subsections.map((sub) => `
+        <details class="sub"><summary>${esc(sub.title)} <span class="meta">(${sub.documents.length})</span><button class="filter-btn" data-path="${esc(sub.path)}">фильтр</button></summary>
+        ${sub.documents.map((d) => `<a class="doc-link" href="${docUrl(d.doc_id, d.version)}">${esc(d.doc_id)}@${esc(d.version)} ${badge(d.status)}<br><span class="meta">${esc(d.title)}</span></a>`).join("")}
+        </details>`).join("")}
+      </details>`).join("") + `<p class="meta">Индекс: ${esc(t.generation)}</p>`;
+    t.sections.forEach((s) => {
+      sel.add(new Option(s.title, s.title));
+      s.subsections.forEach((sub) => sel.add(new Option("— " + sub.title, sub.path)));
+    });
+    document.querySelectorAll(".filter-btn").forEach((b) => b.addEventListener("click", (e) => {
+      e.preventDefault(); sel.value = b.dataset.path;
+    }));
+  } catch (e) { $("tree").innerHTML = `<span class="error">${esc(e.message)}</span>`; }
+}
+
+function params() {
+  return { path: $("path").value || null, include_archive: $("arch").checked, include_drafts: $("drafts").checked };
+}
+
+function renderCards(cards, title) {
+  $("resultsPanel").classList.remove("hidden");
+  $("resultsTitle").textContent = title;
+  if (!cards.length) { $("results").innerHTML = `<p class="meta">Ничего не найдено. Попробуйте другие слова или включите архив/черновики.</p>`; return; }
+  $("results").innerHTML = cards.map((c) => `
+    <div class="card">
+      <h3><a href="${docUrl(c.doc_id, c.version, c.anchor)}">${esc(c.title)}</a></h3>
+      <div class="meta"><b>${esc(c.doc_id)}</b> · версия ${esc(c.version)} · ${badge(c.status)} · ${esc(c.path)}${c.visibility === "local_only" ? " · <b>local_only</b>" : ""}</div>
+      <p class="excerpt">${esc(c.excerpt)}…</p>
+    </div>`).join("");
+}
+
+async function doSearch() {
+  const q = $("q").value.trim(); if (q.length < 2) return;
+  const p = params();
+  const qs = new URLSearchParams({ q, limit: 5, include_archive: p.include_archive, include_drafts: p.include_drafts });
+  if (p.path) qs.set("path", p.path);
+  busy(true);
+  try { const r = await api("/api/search?" + qs); renderCards(r.cards, `Найденные документы (${r.cards.length})`); }
+  catch (e) { renderError(e); } finally { busy(false); }
+}
+
+function linkCitations(text, sources) {
+  const byN = Object.fromEntries(sources.map((s) => [s.n, s]));
+  return esc(text).replace(/\[(\d+(?:\s*[,;]\s*\d+)*)\]/g, (m, g) => "[" + g.split(/[,;]/).map((n) => {
+    const s = byN[n.trim()]; return s ? `<a href="${s.url}" title="${esc(s.doc_id + "@" + s.version)}">${n.trim()}</a>` : n.trim();
+  }).join(", ") + "]");
+}
+
+async function doAsk() {
+  const q = $("q").value.trim(); if (q.length < 3) return;
+  busy(true);
+  $("answerPanel").classList.remove("hidden");
+  $("answer").innerHTML = `<p class="meta">Ищем документы и готовим ответ… Локальная модель на CPU может отвечать до минуты.</p>`;
+  try {
+    const r = await api("/api/ask", { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ question: q, ...params(), private: $("private").checked }) });
+    const t = r.timings;
+    $("answer").innerHTML = `
+      <div><span class="route route-${esc(r.route)}">${esc(r.route)}</span>
+        <span class="meta">причина: ${esc(r.route_reason)}</span></div>
+      <div class="answer-text">${linkCitations(r.answer, r.sources)}</div>
+      ${r.notes.map((n) => `<div class="note">⚠ ${esc(n)}</div>`).join("")}
+      <h2 style="margin-top:14px">Источники</h2>
+      <ol class="sources">${r.sources.map((s) => `<li value="${s.n}"><a href="${s.url}">${esc(s.doc_id)}@${esc(s.version)}</a> ${badge(s.status)} ${esc(s.title)} — <span class="meta">${esc(s.section_title)}</span></li>`).join("")}</ol>
+      <p class="meta">request_id ${esc(r.request_id)} · индекс ${esc(r.generation)} · MCP ${t.mcp_ms} мс · облако ${t.cloud_ms} мс · CPU ${t.local_ms} мс · всего ${t.total_ms} мс ·
+        вызовы: MCP ${r.calls.mcp}, облако ${r.calls.cloud}, CPU ${r.calls.local}</p>
+      <div class="trace">маршрут: ${r.trace.map(esc).join(" → ")}</div>`;
+    renderCards(r.cards, "Документы, найденные для ответа");
+  } catch (e) { $("answer").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+  finally { busy(false); refreshState(); }
+}
+
+function renderError(e) { $("resultsPanel").classList.remove("hidden"); $("results").innerHTML = `<p class="error">${esc(e.message)}</p>`; }
+function busy(on) { $("btnAsk").disabled = on; $("btnSearch").disabled = on; }
+
+async function refreshState() {
+  try {
+    const s = (await api("/api/status")).cloud;
+    const txt = s.state === "closed" ? "облако: штатно" : s.state === "paused" ? `облако: пауза (${s.reason}, ещё ${s.seconds_left} с)` : "облако: ждёт пробный запрос";
+    $("cloudState").textContent = txt;
+  } catch { $("cloudState").textContent = "состояние недоступно"; }
+}
+
+$("btnSearch").addEventListener("click", doSearch);
+$("form").addEventListener("submit", doAsk);
+loadTree(); refreshState(); setInterval(refreshState, 5000);
+</script>
+</body>
+</html>
