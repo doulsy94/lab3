@@ -8,7 +8,7 @@ NS="${NS:-default}"
 IMAGE="$REGISTRY/line-kb-mcp:$TAG"
 OVERRIDES=$(cat <<EOF
 {"spec":{"automountServiceAccountToken":false,"containers":[{
-  "name":"mcp-check","image":"$IMAGE","command":["python","check_mcp.py"],
+  "name":"mcp-check","image":"$IMAGE","command":["python","check_mcp.py"],"resources":{"requests":{"cpu":"10m","memory":"32Mi"},"limits":{"cpu":"50m","memory":"128Mi"}},
   "env":[{"name":"MCP_URL","value":"http://kb-mcp:8000/mcp"},
          {"name":"MCP_TOKEN","valueFrom":{"secretKeyRef":{"name":"kb-mcp-token","key":"MCP_TOKEN"}}}]}]}}
 EOF

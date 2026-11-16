@@ -1,6 +1,6 @@
 # ДЗ №3 — портал знаний «Линия»: MCP + RAG + CPU-модель + llm7.io
 
-Студент: Си Абдулай (`si`), ИТМО. Стенд: кластер `itmo-student-XX`, портал — `portal.itmo-student-XX.mlops.goctf.online`.
+Студент: Си Абдулай (`si`), ИТМО. Стенд: кластер курса, namespace `itmo-student-08`, портал — http://portal.itmo-student-08.37.18.117.114.sslip.io/ (общий Gateway `envoy-gateway-system/itmo-shared`, listener `http-student-08`).
 
 ## Архитектура
 
@@ -62,12 +62,11 @@ cloud-mock — имитатор облака (429 / квота / 503 / тайм�
 ## Развёртывание
 
 ```bash
-export KUBECONFIG=~/.kube/itmo-student-XX.yaml
+export KUBECONFIG=~/.kube/lab3.kubeconfig      # namespace itmo-student-08
 export REGISTRY=docker.io/doulsy94 TAG=1
-./scripts/build_push.sh                    # 4 образа + digest
-./scripts/deploy.sh                        # секрет MCP, манифесты, rollout
+# образы собирает GitHub Actions (.github/workflows/build-images.yml), не общая ВМ
+./scripts/deploy.sh                        # секрет MCP, манифесты, HTTPRoute, rollout
 ./scripts/set_llm7_key.sh                  # ключ llm7.io вводится скрыто → Secret llm7
-sed -e "s/__GATEWAY_NAME__/<gw>/; s/__GATEWAY_NS__/<ns>/; s/__XX__/<XX>/" deploy/httproute.yaml | kubectl apply -f -
 ```
 
 ## Проверки
@@ -83,16 +82,23 @@ kubectl top pods -l part-of=lab3        # нагрузка (если есть Me
 
 ## Ресурсы
 
+Квота namespace: requests и limits по 2.6 CPU и 4 GB. Модель сохраняет 2 CPU из задания, малые сервисы урезаны и разворачиваются стратегией `Recreate`, чтобы при обновлении не было «лишнего» пода сверх квоты.
+
 | Pod | requests | limits |
 |---|---|---|
 | llm-local | 750m · 1536Mi | 2 CPU · 2304Mi |
-| kb-mcp | 100m · 128Mi | 300m · 256Mi |
-| portal / portal-test | 100m · 128Mi | 300m · 256Mi |
-| cloud-mock | 25m · 32Mi | 100m · 64Mi |
+| kb-mcp | 100m · 128Mi | 150m · 256Mi |
+| portal / portal-test | 100m · 128Mi | 150m · 256Mi |
+| cloud-mock | 25m · 32Mi | 50m · 64Mi |
+| **итого** | **1.075 CPU · 1952Mi** | **2.5 CPU · 3136Mi** |
 
 ## Результаты (заполнить после прогона)
 
-* Digest образов: …
+* Образы собраны в GitHub Actions (workflow `build-images`, run #1, 4/4 успешно) и опубликованы в Docker Hub:
+  * `docker.io/doulsy94/line-llm:1` — `sha256:029cc8da4a21447e92192837971fd29d560c975b7eeeb30007c00eca40ea6021` (linux/amd64, 4.16 GB сжато)
+  * `docker.io/doulsy94/line-kb-mcp:1` — …
+  * `docker.io/doulsy94/line-portal:1` — …
+  * `docker.io/doulsy94/line-cloud-mock:1` — …
 * Вывод `mcp_check.sh`: …
 * Контрольные вопросы (маршрут, источники, ответ): `results/control-*.json`
 * Тест сбоев и возврата облака: `results/failover-*.log`

@@ -23,6 +23,7 @@ metadata:
   labels: {app: portal, part-of: lab3}
 spec:
   replicas: 1
+  strategy: {type: Recreate}         # quota: no surge pod during updates
   selector: {matchLabels: {app: portal}}
   template:
     metadata:
@@ -46,7 +47,7 @@ spec:
               valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 300m, memory: 256Mi}
+            limits: {cpu: 150m, memory: 256Mi}
           readinessProbe:               # app started + config loaded; no llm7.io dependency
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5

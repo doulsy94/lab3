@@ -6,6 +6,7 @@ metadata:
   labels: {app: cloud-mock, part-of: lab3}
 spec:
   replicas: 1
+  strategy: {type: Recreate}         # quota: no surge pod during updates
   selector: {matchLabels: {app: cloud-mock}}
   template:
     metadata:
@@ -22,7 +23,7 @@ spec:
           ports: [{name: http, containerPort: 8000}]
           resources:
             requests: {cpu: 25m, memory: 32Mi}
-            limits: {cpu: 100m, memory: 64Mi}
+            limits: {cpu: 50m, memory: 64Mi}
           readinessProbe:
             httpGet: {path: /healthz, port: http}
             periodSeconds: 5

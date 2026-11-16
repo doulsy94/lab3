@@ -27,6 +27,7 @@ metadata:
   labels: {app: portal-test, part-of: lab3}
 spec:
   replicas: 1
+  strategy: {type: Recreate}         # quota: no surge pod during updates
   selector: {matchLabels: {app: portal-test}}
   template:
     metadata:
@@ -48,7 +49,7 @@ spec:
               valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
           resources:
             requests: {cpu: 100m, memory: 128Mi}
-            limits: {cpu: 300m, memory: 256Mi}
+            limits: {cpu: 150m, memory: 256Mi}
           readinessProbe:
             httpGet: {path: /readyz, port: http}
             periodSeconds: 5

@@ -11,7 +11,7 @@ NS="${NS:-$(kubectl config view --minify -o jsonpath='{..namespace}')}"
 NS="${NS:-default}"
 K="kubectl -n $NS"
 PARTS=("$@")
-[ ${#PARTS[@]} -eq 0 ] && PARTS=(llm-local kb-mcp portal cloud-mock portal-test networkpolicy)
+[ ${#PARTS[@]} -eq 0 ] && PARTS=(llm-local kb-mcp portal cloud-mock portal-test networkpolicy httproute)
 
 echo "namespace: $NS | registry: $REGISTRY | tag: $TAG"
 

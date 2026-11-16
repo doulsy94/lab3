@@ -55,10 +55,12 @@ CFG = {
     "ENVIRONMENT": env("ENVIRONMENT", "local"),
 }
 STATIC = Path(__file__).with_name("static")
+# DeepSeek-R1 reasons even with think=false; an empty reasoning block makes it answer directly
+NO_THINK = {"role": "assistant", "content": "<think>\n\n</think>\n\n"}
 
 logging.basicConfig(level=env("LOG_LEVEL", "INFO"), format="%(message)s")
 log = logging.getLogger("portal")
-for noisy in ("httpx", "mcp"):
+for noisy in ("httpx", "mcp"):  # keep only the structured lines in the log
     logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
@@ -139,7 +141,7 @@ async def call_local(messages: list[dict], deadline: float) -> tuple[str | None,
         budget = min(CFG["LOCAL_TIMEOUT"], deadline - time.monotonic())
         if CFG["LOCAL_API"] == "ollama":
             url, payload = f"{CFG['LOCAL_BASE_URL']}/api/chat", {
-                "model": CFG["LOCAL_MODEL"], "messages": messages, "stream": False, "think": False, "keep_alive": -1,
+                "model": CFG["LOCAL_MODEL"], "messages": messages + [NO_THINK], "stream": False, "keep_alive": -1,
                 "options": {"num_ctx": CFG["LOCAL_NUM_CTX"], "num_predict": CFG["LOCAL_MAX_TOKENS"],
                             "temperature": 0.2, "num_thread": CFG["LOCAL_THREADS"]},
             }
