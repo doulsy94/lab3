@@ -93,14 +93,31 @@ kubectl top pods -l part-of=lab3        # нагрузка (если есть Me
 | cloud-mock | 25m · 32Mi | 50m · 64Mi |
 | **итого** | **1.075 CPU · 1952Mi** | **2.5 CPU · 3136Mi** |
 
-## Результаты (заполнить после прогона)
+## Результаты (кластер `itmo-student-08`, декабрь 2026)
 
-* Образы собраны в GitHub Actions (workflow `build-images`, run #1, 4/4 успешно) и опубликованы в Docker Hub:
-  * `docker.io/doulsy94/line-llm:1` — `sha256:029cc8da4a21447e92192837971fd29d560c975b7eeeb30007c00eca40ea6021` (linux/amd64, 4.16 GB сжато)
-  * `docker.io/doulsy94/line-kb-mcp:1` — …
-  * `docker.io/doulsy94/line-portal:1` — …
-  * `docker.io/doulsy94/line-cloud-mock:1` — …
-* Вывод `mcp_check.sh`: …
-* Контрольные вопросы (маршрут, источники, ответ): `results/control-*.json`
-* Тест сбоев и возврата облака: `results/failover-*.log`
-* `kubectl top pods` до/во время серии CPU-генераций: …
+### Сборка и развёртывание
+* Образы собираются в GitHub Actions (`build-images`, runs #1–#3 успешны) и публикуются в Docker Hub; портал разворачивается по тегу коммита (`line-portal:<sha>`).
+* `line-llm:1` — `sha256:029cc8da4a21447e92192837971fd29d560c975b7eeeb30007c00eca40ea6021` (linux/amd64, 4.16 GB). Из‑за проблем узлов с Docker Hub образ был импортирован на узел преподавателем (`imageID` = `import-2026-11-16@sha256:f999…`); веса те же: `line-local` и `deepseek-r1:1.5b` имеют один digest `e0979632db5a` (Q4_K_M, 1.8B).
+* Все 5 подов `Running 1/1` без рестартов; портал: http://portal.itmo-student-08.mlops.goctf.online/ (HTTPRoute `Accepted=True`, таймаут маршрута 95 с, т.к. Envoy по умолчанию обрывает запрос на 15 с).
+
+### MCP
+Независимый клиент внутри кластера (`scripts/mcp_check.sh`) — **6/6**: три инструмента в `tools/list`, 6 разделов / 12 подразделов, `search_docs(К01)` → M-05@2.0, `get_doc(M-05, 1.1)` → «Архив», `get_doc(M-05, 9.9)` → явная ошибка. Вывод: `results/mcp-check.txt`.
+
+### CPU-модель
+Ollama 0.40.10, `line-local`: ~19 ток/с на 2 CPU. `think=false` не отключает рассуждение DeepSeek-R1 (все токены уходят в `thinking`), поэтому используется предзаполненный пустой блок рассуждений; компактный промпт выбран сравнением трёх вариантов (`results/local-prompt-lab.txt`).
+
+### Облако и переключение (реальный llm7.io из кластера)
+Прогон `scripts/control_questions.py` по публичному адресу (`results/control-20261209-120955.json`):
+* **К05 — `route=cloud`** (llm7.io, 1.4 с, `cloud_probe_after_pause`): «подписи финансового менеджера и руководителя продукта [2]».
+* **К06 — `fail:quota:429:pause_89450s`**: бесплатная квота llm7.io исчерпана, `Retry-After` ≈ 24.8 ч соблюдён; дальше все вопросы сразу идут в CPU (`skipped:cloud_paused:quota`).
+* Вопрос про атаку — `skipped:local_only_source:S-06`, облако не вызывается.
+* Поиск: нужная пара ID@версия в первых пяти карточках во всех 11 вопросах.
+
+До этого исходящий HTTPS из подов за рубеж не работал (TLS handshake timeout к llm7.io/github.com при работающем `ya.ru`); после исправления сети преподавателем облачный маршрут заработал.
+
+### Синтетические сбои (`cloud-mock`, `portal-test`)
+`results/failover-20261209-113636.log`, `results/failover-pause.log`: штатный ответ → `cloud`; 429 + `Retry-After` → CPU и пауза; **во время паузы облако не вызывается** (`skipped:cloud_paused`, `calls.cloud = 0`); после паузы ровно один пробный запрос → `cloud`; квота (`insufficient_quota`) распознаётся отдельно от 429; 503 и таймаут (8 с) → CPU; облако и CPU недоступны → `search_only` с выдержками. Журнал — JSON-строки `event=ask` без текста вопросов и токенов.
+
+### Ограничения
+* CPU-модель 1.5B отвечает быстро и по-русски, но часто искажает факты (например, К03, К06, К08 в локальном маршруте). Ответы на другом языке сервер отклоняет (`answer_not_verified:wrong_language` → `search_only`), фактические ошибки автоматически не ловятся — поэтому CPU работает как резерв за облаком, а ссылки на источники всегда показываются.
+* Бесплатная квота llm7.io позволяет лишь несколько запросов в сутки; при её исчерпании портал работает на CPU до окончания `Retry-After`.

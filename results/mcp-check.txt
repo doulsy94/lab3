@@ -1,0 +1,15 @@
+server: line-kb | protocol: 2025-11-25
+tools/list:
+  - list_sections: required=[] props=[]
+  - search_docs: required=['query'] props=['query', 'limit', 'path', 'statuses', 'version']
+  - get_doc: required=['doc_id', 'version'] props=['doc_id', 'version']
+PASS three tools registered
+PASS list_sections: 6 sections / 12 subsections
+  search_docs K01 -> ['M-05@2.0', 'B-01@1.2', 'B-03@1.2', 'P-03@1.3', 'P-01@1.4'] | generation b2f0d318b8ce
+PASS search_docs(K01) returns M-05@2.0
+  get_doc M-05@1.1 -> Архив | В сентябрьской репетиции действовал предел 1 000 активных подписчиков на закрытый канал. К ...
+PASS get_doc(M-05, 1.1) status = Архив
+PASS get_doc(M-05, 2.0) status = Действует
+  get_doc M-05@9.9 -> Error executing tool get_doc: Редакция M-05@9.9 не найдена. Доступные редакции: 1.1, 2.0.
+PASS get_doc(M-05, 9.9) returns an explicit error
+{"passed": 6, "total": 6}

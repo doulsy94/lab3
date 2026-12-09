@@ -1,0 +1,78 @@
+=== 1. normal: the cloud answers
+--- simulator mode: {"mode":"ok"}
+  [t1-ok] route=cloud       reason=cloud_default
+      trace=cloud:try:cloud_default -> cloud:ok
+      cloud 57 ms | cpu 0 ms | total 935 ms | calls {'mcp': 1, 'cloud': 1, 'local': 0}
+      sources=['M-05@2.0']
+      answer='С 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 активных подписчиков. [1] (ответ имитатора облака)'
+  cloud state=closed reason=None left=0s counters={'cloud_ok': 1, 'cloud_fail': 0, 'probes': 0}
+=== 2. 429 with Retry-After: 15
+--- simulator mode: {"mode":"429","retry_after":15}
+  [t2-429] route=local       reason=fail:rate_limit:429:pause_15s
+      trace=cloud:try:cloud_default -> cloud:fail:rate_limit:429:pause_15s -> local:ok
+      cloud 6 ms | cpu 15202 ms | total 15726 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0']
+      answer='Материалы:\n\n[1] M-05@2.0 «Лимиты закрытых каналов», раздел «Действующий предел» (статус: действует)\nС 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 акти'
+  cloud state=probe_allowed reason=rate_limit left=0s counters={'cloud_ok': 1, 'cloud_fail': 1, 'probes': 0}
+=== 3. during the pause: straight to CPU
+  [t3-paused] route=local       reason=fail:rate_limit:429:pause_15s
+      trace=cloud:try:cloud_probe_after_pause -> cloud:fail:rate_limit:429:pause_15s -> local:ok
+      cloud 51 ms | cpu 10015 ms | total 10784 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0']
+      answer='Материалы:\n\n[1] M-05@2.0 «Лимиты закрытых каналов», раздел «Действующий предел» (статус: действует)\nС 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 акти'
+  cloud state=paused reason=rate_limit left=4s counters={'cloud_ok': 1, 'cloud_fail': 2, 'probes': 1}
+=== 4. cloud restored; wait for the pause to end
+--- simulator mode: {"mode":"ok"}
+  cloud state=probe_allowed reason=rate_limit left=0s counters={'cloud_ok': 1, 'cloud_fail': 2, 'probes': 1}
+    one probe request goes to the cloud
+  [t4-probe] route=cloud       reason=cloud_probe_after_pause
+      trace=cloud:try:cloud_probe_after_pause -> cloud:ok
+      cloud 5 ms | cpu 0 ms | total 747 ms | calls {'mcp': 1, 'cloud': 1, 'local': 0}
+      sources=['M-05@2.0']
+      answer='С 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 активных подписчиков. [1] (ответ имитатора облака)'
+  cloud state=closed reason=None left=0s counters={'cloud_ok': 2, 'cloud_fail': 2, 'probes': 2}
+    next request: normal cloud route
+  [t5-normal] route=cloud       reason=cloud_default
+      trace=cloud:try:cloud_default -> cloud:ok
+      cloud 43 ms | cpu 0 ms | total 672 ms | calls {'mcp': 1, 'cloud': 1, 'local': 0}
+      sources=['M-05@2.0']
+      answer='С 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 активных подписчиков. [1] (ответ имитатора облака)'
+  cloud state=closed reason=None left=0s counters={'cloud_ok': 3, 'cloud_fail': 2, 'probes': 2}
+=== 5. quota exhausted (429 + insufficient_quota body)
+--- simulator mode: {"mode":"quota","retry_after":15}
+  [t6-quota] route=local       reason=fail:quota:429:pause_15s
+      trace=cloud:try:cloud_default -> cloud:fail:quota:429:pause_15s -> local:ok
+      cloud 51 ms | cpu 10826 ms | total 11588 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0']
+      answer='Материалы:\n\n[1] M-05@2.0 «Лимиты закрытых каналов», раздел «Действующий предел» (статус: действует)\nС 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 акти'
+  cloud state=paused reason=quota left=3s counters={'cloud_ok': 3, 'cloud_fail': 3, 'probes': 2}
+=== 6. provider 503
+--- simulator mode: {"mode":"503"}
+  [t7-503] route=local       reason=fail:server_error:503:pause_20s
+      trace=cloud:try:cloud_probe_after_pause -> cloud:fail:server_error:503:pause_20s -> local:ok
+      cloud 92 ms | cpu 10025 ms | total 10667 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0']
+      answer='Материалы:\n\n[1] M-05@2.0 «Лимиты закрытых каналов», раздел «Действующий предел» (статус: действует)\nС 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 акти'
+  cloud state=paused reason=server_error left=9s counters={'cloud_ok': 3, 'cloud_fail': 4, 'probes': 3}
+=== 7. network timeout (simulator answers after 12 s, budget 8 s)
+--- simulator mode: {"mode":"timeout","delay":12}
+  [t8-timeout] route=local       reason=fail:timeout:-:pause_20s
+      trace=cloud:try:cloud_probe_after_pause -> cloud:fail:timeout:-:pause_20s -> local:ok:no_citations
+      cloud 8092 ms | cpu 1812 ms | total 10434 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0', 'M-05@2.0', 'M-05@2.0', 'B-01@1.2']
+      answer='Канал с лимитом 5\xa0000 активных подписчиков. Статус: действует.'
+  cloud state=paused reason=timeout left=18s counters={'cloud_ok': 3, 'cloud_fail': 5, 'probes': 4}
+=== 8. both models unavailable -> search_only
+--- simulator mode: {"mode":"503"}
+  [t9-both-down] route=search_only reason=both_models_unavailable
+      trace=cloud:try:cloud_default -> cloud:fail:server_error:503:pause_20s -> local:fail:local_unreachable:ConnectError
+      cloud 12 ms | cpu 91 ms | total 896 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0', 'M-05@2.0', 'M-05@2.0', 'B-01@1.2']
+      answer='Модели сейчас недоступны. Ниже найденные документы — проверьте ответ по первоисточникам.\n[1] M-05@2.0: С 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 а'
+  cloud state=paused reason=server_error left=19s counters={'cloud_ok': 0, 'cloud_fail': 1, 'probes': 0}
+=== restore
+--- simulator mode: {"mode":"ok"}
+--- last request received by the simulator (synthetic data):
+  auth header: True | model: mock | stream: False | messages: 2
+--- structured log lines of portal-test (no question texts, no tokens):
+saved: results/failover-20261209-113636.log

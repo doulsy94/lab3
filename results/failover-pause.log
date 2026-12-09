@@ -1,0 +1,16 @@
+=== 429 avec Retry-After: 120
+  [p1-429] route=local       reason=fail:rate_limit:429:pause_120s
+      trace=cloud:try:cloud_default -> cloud:fail:rate_limit:429:pause_120s -> local:ok:no_citations
+      cloud 46 ms | cpu 9517 ms | total 10307 ms | calls {'mcp': 1, 'cloud': 1, 'local': 1}
+      sources=['M-05@2.0', 'M-05@2.0', 'M-05@2.0', 'P-01@1.4']
+      answer='Количество подписчиков в закрытом канале зависит от конкретных данных, которые могут быть варьированными в зависимости от конкретных условий. Однако, в общем сл'
+=== pendant la pause: directement vers le CPU
+  [p2-paused] route=local       reason=skipped:cloud_paused:rate_limit:109s_left
+      trace=cloud:skipped:cloud_paused:rate_limit:109s_left -> local:ok
+      cloud 0 ms | cpu 10012 ms | total 10795 ms | calls {'mcp': 1, 'cloud': 0, 'local': 1}
+      sources=['M-05@2.0']
+      answer='Материалы:\n\n[1] M-05@2.0 «Лимиты закрытых каналов», раздел «Действующий предел» (статус: действует)\nС 20 октября закрытый канал пилота 0.9 вмещает до 5\xa0000 акти'
+  cloud state=paused reason=rate_limit left=99s counters={'cloud_ok': 0, 'cloud_fail': 1, 'probes': 0}
+=== journal structuré
+{"event": "ask", "request_id": "p1-429", "route": "local", "route_reason": "fail:rate_limit:429:pause_120s", "trace": ["cloud:try:cloud_default", "cloud:fail:rate_limit:429:pause_120s", "local:ok:no_citations"], "latency_ms": {"mcp_ms": 744, "cloud_ms": 46, "local_ms": 9517, "total_ms": 10307}, "calls": {"mcp": 1, "cloud": 1, "local": 1}, "cards": 5, "passages": 4, "citations": [], "generation": "b2f0d318b8ce", "statuses": ["Действует"], "path_filter": false}
+{"event": "ask", "request_id": "p2-paused", "route": "local", "route_reason": "skipped:cloud_paused:rate_limit:109s_left", "trace": ["cloud:skipped:cloud_paused:rate_limit:109s_left", "local:ok"], "latency_ms": {"mcp_ms": 782, "cloud_ms": 0, "local_ms": 10012, "total_ms": 10795}, "calls": {"mcp": 1, "cloud": 0, "local": 1}, "cards": 5, "passages": 4, "citations": [1], "generation": "b2f0d318b8ce", "statuses": ["Действует"], "path_filter": false}
