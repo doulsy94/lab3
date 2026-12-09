@@ -87,6 +87,38 @@ def build_messages(question: str, passages: list[dict]) -> list[dict]:
     return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user}]
 
 
+LOCAL_PASSAGES = 2
+LOCAL_PASSAGE_CHARS = 450
+# DeepSeek-R1 reasons even with think=false; an empty reasoning block plus a Russian
+# answer prefix makes the 1.5B model answer directly (measured: 3-4 s instead of 9-12 s).
+LOCAL_PREFILL = "<think>\n\n</think>\n\nОтвет:"
+
+
+def build_local_messages(question: str, passages: list[dict]) -> list[dict]:
+    """Compact prompt for the small CPU model: 2 passages, question before and after."""
+    src = "\n".join(f"[{p['n']}] {p['text'][:LOCAL_PASSAGE_CHARS]}" for p in passages[:LOCAL_PASSAGES])
+    user = (f"Вопрос: {question}\n\nИсточники:\n{src}\n\n"
+            "Ответь на вопрос одним-двумя предложениями только на русском языке, используя только факты "
+            "из источников. После факта поставь номер источника, например [1]. "
+            "Не переписывай источники целиком.\n\n"
+            f"Вопрос: {question}")
+    return [{"role": "system", "content": "Ты кратко отвечаешь только на русском языке."},
+            {"role": "user", "content": user},
+            {"role": "assistant", "content": LOCAL_PREFILL}]
+
+
+CJK_RE = re.compile(r"[぀-ヿ㐀-鿿가-힯]")
+
+
+def language_ok(text: str) -> bool:
+    """Reject answers that drifted to Chinese/English (small models do this)."""
+    if CJK_RE.search(text):
+        return False
+    cyr = len(re.findall(r"[а-яё]", text, re.IGNORECASE))
+    lat = len(re.findall(r"[a-z]", text, re.IGNORECASE))
+    return cyr >= 2 * lat and cyr > 0
+
+
 THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
 CITE_RE = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
 

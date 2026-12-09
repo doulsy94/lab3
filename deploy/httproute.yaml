@@ -1,5 +1,5 @@
-# Public address via the shared Gateway (values from the itmo-student-08 README):
-#   http://portal.itmo-student-08.37.18.117.114.sslip.io/
+# Public address via the shared Gateway (listener http-student-08 accepts *.itmo-student-08.mlops.goctf.online):
+#   http://portal.itmo-student-08.mlops.goctf.online/
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -10,7 +10,8 @@ spec:
     - name: itmo-shared
       namespace: envoy-gateway-system
       sectionName: http-student-08
-  hostnames: ["portal.itmo-student-08.37.18.117.114.sslip.io"]
+  hostnames: ["portal.itmo-student-08.mlops.goctf.online"]
   rules:
     - matches: [{path: {type: PathPrefix, value: /}}]
       backendRefs: [{name: portal, port: 8000}]
+      timeouts: {request: 95s}   # Envoy cuts requests at 15 s by default; CPU answers can take longer

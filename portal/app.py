@@ -55,8 +55,6 @@ CFG = {
     "ENVIRONMENT": env("ENVIRONMENT", "local"),
 }
 STATIC = Path(__file__).with_name("static")
-# DeepSeek-R1 reasons even with think=false; an empty reasoning block makes it answer directly
-NO_THINK = {"role": "assistant", "content": "<think>\n\n</think>\n\n"}
 
 logging.basicConfig(level=env("LOG_LEVEL", "INFO"), format="%(message)s")
 log = logging.getLogger("portal")
@@ -141,9 +139,9 @@ async def call_local(messages: list[dict], deadline: float) -> tuple[str | None,
         budget = min(CFG["LOCAL_TIMEOUT"], deadline - time.monotonic())
         if CFG["LOCAL_API"] == "ollama":
             url, payload = f"{CFG['LOCAL_BASE_URL']}/api/chat", {
-                "model": CFG["LOCAL_MODEL"], "messages": messages + [NO_THINK], "stream": False, "keep_alive": -1,
+                "model": CFG["LOCAL_MODEL"], "messages": messages, "stream": False, "keep_alive": -1,
                 "options": {"num_ctx": CFG["LOCAL_NUM_CTX"], "num_predict": CFG["LOCAL_MAX_TOKENS"],
-                            "temperature": 0.2, "num_thread": CFG["LOCAL_THREADS"]},
+                            "temperature": 0.1, "repeat_penalty": 1.15, "num_thread": CFG["LOCAL_THREADS"]},
             }
         else:
             url, payload = f"{CFG['LOCAL_BASE_URL']}/v1/chat/completions", {
@@ -348,13 +346,18 @@ async def ask(req: AskRequest, request: Request):
             await cloud.failure(failure)
             trace.append(f"cloud:fail:{failure.kind}:{failure.status or '-'}:pause_{round(failure.pause)}s")
 
-    # 4. CPU fallback with the same context
+    # 4. CPU fallback: same retrieval snapshot, compact prompt (first passages) for the small model
     calls["local"] += 1
     t = time.monotonic()
-    text, status_ = await call_local(messages, deadline)
+    n_local = min(n, rag.LOCAL_PASSAGES)
+    text, status_ = await call_local(rag.build_local_messages(req.question, passages), deadline)
     timings["local_ms"] = round((time.monotonic() - t) * 1000)
     if text is not None:
-        ok, cited, problem = rag.validate_answer(text, n, CFG["STRICT_CITATIONS"])
+        ok, cited, problem = rag.validate_answer(text, n_local, CFG["STRICT_CITATIONS"])
+        if ok and not rag.language_ok(text):
+            ok, problem = False, "wrong_language"
+        if ok and not cited:  # model gave no [n]: the sources are the passages it was given
+            cited = list(range(1, n_local + 1))
         if ok:
             trace.append("local:ok" + (f":{problem}" if problem else ""))
             reason = next((x.removeprefix("cloud:") for x in trace
