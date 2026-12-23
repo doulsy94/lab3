@@ -4,9 +4,9 @@ metadata:
   name: portal-config
   labels: {app: portal, part-of: lab3}
 data:
-  CLOUD_BASE_URL: "https://api.llm7.io/v1"
-  CLOUD_MODEL: "default"
-  CLOUD_TIMEOUT: "8"
+  CLOUD_BASE_URL: "https://llm.cs.petrsu.ru/v1"   # LiteLLM (OpenAI-compatible), shared by the course
+  CLOUD_MODEL: "classifier"                       # thinking disabled; "assistant" returns empty content at small max_tokens
+  CLOUD_TIMEOUT: "20"                             # 8 s caused a timeout pause once; 20 s leaves room
   LOCAL_BASE_URL: "http://llm-local:8080"
   LOCAL_MODEL: "line-local"
   LOCAL_API: "ollama"
@@ -42,7 +42,7 @@ spec:
             - configMapRef: {name: portal-config}
           env:
             - name: LLM7_API_KEY        # the token stays in the backend only
-              valueFrom: {secretKeyRef: {name: llm7, key: LLM7_API_KEY, optional: true}}
+              valueFrom: {secretKeyRef: {name: petrsu, key: LLM7_API_KEY, optional: true}}  # Secret created with a masked prompt (scripts/set_llm7_key.sh-style)
             - name: MCP_TOKEN
               valueFrom: {secretKeyRef: {name: kb-mcp-token, key: MCP_TOKEN}}
           resources:
